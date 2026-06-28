@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guess the Verse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --board:#26342c; --board-2:#2d3d33;
+    --chalk:#f4f1e9; --chalk-dim:rgba(244,241,233,.45); --chalk-faint:rgba(244,241,233,.16);
+    --yellow:#f0d98c; --green:#a8d49a; --coral:#e89a8c;
+    --wood:#5e4530; --wood-2:#73553a;
+    --tile-scale:1;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:#1a120c; color:var(--chalk); min-height:100%;
+    display:flex; justify-content:center; padding:clamp(10px,2.5vw,28px);
+  }
+  .frame{
+    width:100%; max-width:1100px; border-radius:14px; padding:clamp(10px,1.6vw,18px);
+    background:repeating-linear-gradient(90deg,var(--wood) 0 7px,var(--wood-2) 7px 14px);
+    box-shadow:0 18px 45px rgba(0,0,0,.55), inset 0 0 0 2px rgba(0,0,0,.25);
+  }
+  .board{
+    border-radius:7px; padding:clamp(16px,3vw,34px);
+    background:radial-gradient(120% 80% at 30% 0%, var(--board-2), var(--board) 70%);
+    box-shadow:inset 0 0 60px rgba(0,0,0,.45), inset 0 0 0 1px rgba(0,0,0,.3);
+    position:relative; overflow:hidden;
+  }
+  .board::after{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+    background:radial-gradient(60% 30% at 80% 90%, var(--chalk-faint), transparent 60%),
+               radial-gradient(50% 25% at 15% 85%, var(--chalk-faint), transparent 65%);
+  }
+  h1{font-family:"Caveat",cursive;font-weight:700;font-size:clamp(2.2rem,5vw,3.4rem);
+     margin:0 0 2px;line-height:1;text-shadow:0 1px 0 rgba(0,0,0,.3);}
+  .tagline{font-family:"Caveat",cursive;font-size:clamp(1rem,2vw,1.35rem);color:var(--chalk-dim);margin:0 0 16px;}
+  .underline-rule{height:2px;background:var(--chalk-faint);border-radius:2px;margin:0 0 22px;}
+  h2{font-family:"Caveat",cursive;font-weight:700;font-size:1.7rem;margin:30px 0 6px;color:var(--yellow);}
+  h2 .sub{font-family:system-ui,sans-serif;font-size:.8rem;font-weight:400;color:var(--chalk-dim);display:block;margin-top:1px;}
+
+  .panel{border:1px solid var(--chalk-faint);border-radius:12px;padding:clamp(14px,2.4vw,24px);
+         margin:0 0 18px;background:rgba(0,0,0,.10);}
+  .panel-title{font-family:"Caveat",cursive;font-weight:700;font-size:1.8rem;color:var(--yellow);line-height:1.1;}
+  .panel-title.small{font-size:1.4rem;}
+  .panel-sub{font-family:system-ui,sans-serif;font-size:.84rem;color:var(--chalk-dim);margin:1px 0 8px;}
+  details.panel > summary, .sub-panel > summary{list-style:none;cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between;}
+  details.panel > summary::-webkit-details-marker, .sub-panel > summary::-webkit-details-marker{display:none;}
+  details.panel > summary::after, .sub-panel > summary::after{content:"\25BE";color:var(--chalk-dim);font-size:1.1rem;transition:transform .2s ease;}
+  details.panel[open] > summary::after, .sub-panel[open] > summary::after{transform:rotate(180deg);}
+  .sub-panel{margin-top:18px;border-top:1px solid var(--chalk-faint);padding-top:14px;}
+
+  /* ---------- Forms ---------- */
+  .setup label{display:block;font-family:"Caveat",cursive;font-size:1.45rem;margin:16px 0 6px;}
+  .setup .hint{font-family:system-ui,sans-serif;font-size:.85rem;color:var(--chalk-dim);font-weight:400;margin-top:2px;}
+  textarea,input[type=text],input[type=number],select{
+    width:100%;background:rgba(0,0,0,.18);border:1px dashed var(--chalk-dim);border-radius:8px;
+    color:var(--chalk);font-family:"Patrick Hand",system-ui,sans-serif;font-size:1.15rem;padding:12px 14px;resize:vertical;
+  }
+  select{font-family:system-ui,sans-serif;font-size:1rem;cursor:pointer;}
+  textarea{min-height:110px;line-height:1.5;}
+  textarea:focus,input:focus,select:focus{outline:none;border-color:var(--yellow);border-style:solid;}
+  .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin-top:6px;}
+  .row .field{flex:1;min-width:160px;}
+  .guesses-field{max-width:220px;}
+  .setup label.check{display:flex;align-items:center;gap:10px;font-size:1.2rem;margin:12px 0 0;cursor:pointer;}
+  .setup label.check input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--yellow);cursor:pointer;}
+
+  .btn{font-family:"Caveat",cursive;font-size:1.4rem;letter-spacing:.5px;background:transparent;color:var(--chalk);
+       border:2px solid var(--chalk-dim);border-radius:10px;padding:8px 20px;cursor:pointer;
+       transition:transform .08s ease,border-color .15s ease,background .15s ease,color .15s ease;}
+  .btn:hover{border-color:var(--yellow);color:var(--yellow);}
+  .btn:active{transform:translateY(1px);}
+  .btn.primary{border-color:var(--green);color:var(--green);}
+  .btn.primary:hover{background:rgba(168,212,154,.12);}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;}
+  .btn:focus-visible,.key:focus-visible,select:focus-visible{outline:3px solid var(--yellow);outline-offset:2px;}
+  .hidden{display:none !important;}
+
+  /* ---------- Queue ---------- */
+  .queue{list-style:none;margin:8px 0 0;padding:0;}
+  .queue li{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px dashed var(--chalk-faint);
+            border-radius:8px;margin-bottom:7px;background:rgba(0,0,0,.12);}
+  .queue li.playing{border-color:var(--green);border-style:solid;}
+  .qnum{font-family:"Caveat",cursive;font-size:1.4rem;color:var(--yellow);min-width:22px;}
+  .qtext{flex:1;min-width:0;}
+  .qref{font-family:"Patrick Hand",sans-serif;font-size:1.05rem;}
+  .qhint{font-family:system-ui,sans-serif;font-size:.8rem;color:var(--chalk-dim);}
+  .qbtns{display:flex;gap:4px;flex:0 0 auto;}
+  .qbtns button{background:transparent;border:1px solid var(--chalk-faint);border-radius:6px;color:var(--chalk);
+                width:30px;height:30px;font-size:.95rem;cursor:pointer;line-height:1;}
+  .qbtns button:hover{border-color:var(--yellow);color:var(--yellow);}
+  .empty-list{font-family:system-ui,sans-serif;font-size:.9rem;color:var(--chalk-dim);padding:6px 2px;}
+
+  /* ---------- Game ---------- */
+  .game-top{display:flex;gap:clamp(16px,3vw,40px);align-items:flex-start;flex-wrap:wrap;}
+  .art{flex:0 0 auto;width:clamp(150px,22vw,230px);}
+  .art svg{width:100%;height:auto;display:block;}
+  .art-caption{font-family:"Caveat",cursive;font-size:1.3rem;color:var(--yellow);text-align:center;margin-top:10px;line-height:1.15;}
+  .setup .hint.warn{color:var(--coral);font-weight:500;}
+  .play-area{flex:1;min-width:260px;}
+  .status{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:10px;}
+  .reference{font-family:"Caveat",cursive;font-size:clamp(1.4rem,3vw,2rem);color:var(--yellow);}
+  .pos{font-family:system-ui,sans-serif;font-size:.85rem;color:var(--chalk-dim);}
+  .lives{font-family:system-ui,sans-serif;font-size:.95rem;color:var(--chalk-dim);}
+  .lives strong{color:var(--coral);font-size:1.1rem;}
+  .note{font-family:system-ui,sans-serif;font-size:.9rem;color:var(--coral);margin:0 0 12px;}
+
+  .verse{display:flex;flex-wrap:wrap;gap:10px clamp(30px,5vw,52px);align-items:flex-end;margin:6px 0 20px;}
+  .word{display:inline-flex;gap:5px;align-items:flex-end;}
+  .tile{display:inline-flex;align-items:flex-end;justify-content:center;
+        min-width:calc(clamp(20px,3.4vw,30px) * var(--tile-scale));height:calc(clamp(34px,5vw,46px) * var(--tile-scale));
+        font-family:"Patrick Hand",sans-serif;font-size:calc(clamp(1.4rem,3.4vw,2.1rem) * var(--tile-scale));
+        border-bottom:3px solid var(--chalk-dim);color:var(--chalk);
+        text-shadow:0 0 3px rgba(244,241,233,.35);padding-bottom:1px;}
+  .tile.revealed{animation:pop .18s ease;}
+  .tile.punct{border-bottom:none;min-width:auto;color:var(--chalk-dim);}
+  @keyframes pop{from{transform:translateY(4px);opacity:0;}to{transform:none;opacity:1;}}
+
+  .keyboard{display:flex;flex-wrap:wrap;gap:7px;max-width:560px;}
+  .key{flex:1 0 auto;min-width:34px;font-family:"Caveat",cursive;font-size:1.5rem;line-height:1;
+       background:rgba(0,0,0,.18);border:1px solid var(--chalk-dim);border-radius:8px;color:var(--chalk);
+       padding:8px 0;cursor:pointer;transition:transform .06s ease,background .12s ease;}
+  .key:hover:not(:disabled){background:rgba(244,241,233,.1);}
+  .key:active:not(:disabled){transform:translateY(1px);}
+  .key.hit{background:rgba(168,212,154,.18);border-color:var(--green);color:var(--green);cursor:default;}
+  .key.miss{border-color:var(--coral);color:var(--coral);text-decoration:line-through;cursor:default;opacity:.7;}
+  .key:disabled{cursor:default;}
+
+  .controls{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px;}
+  .controls .btn{font-size:1.2rem;padding:7px 16px;}
+  .banner{font-family:"Caveat",cursive;font-size:clamp(1.6rem,4vw,2.6rem);margin:4px 0 14px;min-height:1.2em;}
+  .banner.win{color:var(--green);} .banner.lose{color:var(--coral);}
+  .full-verse{font-family:"Patrick Hand",sans-serif;font-size:clamp(1.2rem,2.6vw,1.7rem);line-height:1.5;color:var(--chalk);
+              background:rgba(0,0,0,.18);border-left:3px solid var(--yellow);padding:12px 16px;border-radius:0 8px 8px 0;margin-bottom:8px;}
+
+  @media (max-width:640px){
+    .art{width:170px;margin:0 auto;}
+    .game-top{flex-direction:column;}
+    .key{min-width:30px;font-size:1.3rem;}
+  }
+
+  /* ---------- Teams / scoreboard ---------- */
+  .team-config{margin-top:4px;}
+  .team-row{display:flex;gap:8px;align-items:center;margin-top:8px;}
+  .team-row input{flex:1;}
+  .team-row .rm{flex:0 0 auto;width:40px;height:40px;border:1px solid var(--chalk-faint);border-radius:8px;background:transparent;color:var(--chalk);cursor:pointer;font-size:1rem;}
+  .team-row .rm:hover{border-color:var(--coral);color:var(--coral);}
+  .scoreboard{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;}
+  .team-chip{display:flex;align-items:center;gap:8px;border:1px solid var(--chalk-faint);border-radius:999px;padding:4px 8px 4px 14px;background:rgba(0,0,0,.16);}
+  .team-chip .tname{font-family:"Caveat",cursive;font-size:1.35rem;color:var(--chalk);}
+  .team-chip .tscore{font-family:"Caveat",cursive;font-size:1.7rem;font-weight:700;color:var(--yellow);min-width:24px;text-align:center;}
+  .team-chip button{width:28px;height:28px;border-radius:50%;border:1px solid var(--chalk-faint);background:transparent;color:var(--chalk);cursor:pointer;font-size:1rem;line-height:1;}
+  .team-chip button:hover{border-color:var(--yellow);color:var(--yellow);}
+  .score-reset{font-family:system-ui,sans-serif;font-size:.8rem;color:var(--chalk-dim);background:none;border:none;cursor:pointer;text-decoration:underline;padding:4px;}
+  .award-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px;}
+  .award-bar .lbl{font-family:"Caveat",cursive;font-size:1.45rem;color:var(--green);}
+  .award-bar .btn{font-size:1.2rem;padding:6px 14px;}
+
+  /* ---------- Lessons (save / share) ---------- */
+  .mini-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+  .mini-row .btn{font-size:1.15rem;padding:7px 14px;margin:0;}
+  .mini-row select{flex:1;min-width:140px;}
+  .lesson-msg{font-family:system-ui,sans-serif;font-size:.84rem;color:var(--green);margin-top:8px;min-height:1em;}
+
+  /* ---------- Celebration ---------- */
+  .confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:6;}
+  .dust{position:absolute;border-radius:50%;opacity:.95;will-change:transform,opacity;}
+  @keyframes dustfly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--dr));opacity:0;}}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important;transition:none !important;}
+    .stroke{stroke-dashoffset:0 !important;}
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+<div class="board">
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+
+  <h1 id="titleH1">Guess the Verse</h1>
+  <p class="tagline" id="taglineP">Guess the verse, phrase, or quote before the figure is finished</p>
+  <div class="underline-rule"></div>
+
+  <!-- ===== SETUP ===== -->
+  <section id="setup" class="setup">
+
+    <div class="panel">
+      <div class="panel-title" id="composeTitle">Add a verse</div>
+      <p class="panel-sub">Type what players will guess, choose its picture, then add it to your lesson list.</p>
+
+      <label for="verseInput">Verse, phrase, or quote
+        <span class="hint">Punctuation and numbers show automatically — players only guess letters.</span>
+      </label>
+      <textarea id="verseInput" placeholder="e.g.  I will go and do the things which the Lord hath commanded..."></textarea>
+
+      <div class="row">
+        <div class="field">
+          <label for="hintInput">Hint
+            <span class="hint">Shown while they guess. Leave the verse number off to keep it tricky.</span>
+          </label>
+          <input type="text" id="hintInput" placeholder="1 Nephi 3">
+        </div>
+        <div class="field">
+          <label for="infoInput">Full reference
+            <span class="hint">Shown only at the end — on a win or reveal.</span>
+          </label>
+          <input type="text" id="infoInput" placeholder="1 Nephi 3:7">
+        </div>
+      </div>
+
+      <label for="verseDrawingSel">Picture for this verse</label>
+      <select id="verseDrawingSel"></select>
+
+      <details class="sub-panel" open>
+        <summary><span class="panel-title small">How this verse plays</span></summary>
+
+        <label for="modeSel">What the drawing tracks</label>
+        <select id="modeSel">
+          <option value="negative">Wrong guesses — the figure finishes when they run out (count down)</option>
+          <option value="positive">Right guesses — the picture finishes when they solve it (build up)</option>
+        </select>
+
+        <div class="row">
+          <div class="field guesses-field">
+            <label for="guessInput">Wrong guesses allowed</label>
+            <input type="number" id="guessInput" min="1" max="12" value="6">
+          </div>
+        </div>
+        <p class="hint" id="losableHint"></p>
+
+        <label class="check"><input type="checkbox" id="showHint" checked> Show the hint to players</label>
+        <label class="check"><input type="checkbox" id="showLives" checked> Show how many guesses are left</label>
+      </details>
+
+      <div class="btn-row">
+        <button class="btn primary" id="addBtn">Add to list</button>
+        <button class="btn" id="playNowBtn">Play this now</button>
+        <button class="btn hidden" id="cancelEditBtn">Cancel edit</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Lesson list</div>
+      <p class="panel-sub">Each verse keeps its own picture, so a new one appears as you move through the queue.</p>
+      <ol class="queue" id="queueList"></ol>
+      <div class="btn-row">
+        <button class="btn primary" id="startTopBtn">Start from top</button>
+        <button class="btn" id="clearListBtn">Clear list</button>
+      </div>
+    </div>
+
+    <details class="panel" open>
+      <summary><span class="panel-title">Session settings</span></summary>
+      <p class="panel-sub">These apply to the whole session, not to individual verses.</p>
+
+      <label for="sizeSel">Verse text size <span class="hint">Larger sizes read better when projecting.</span></label>
+      <select id="sizeSel">
+        <option value="1">Normal</option>
+        <option value="1.3">Large</option>
+        <option value="1.6">Extra large</option>
+      </select>
+
+      <label class="check"><input type="checkbox" id="teamsOn"> Use team scoring</label>
+      <div class="team-config hidden" id="teamConfig">
+        <p class="panel-sub" style="margin-top:8px;">Name your teams. Scores carry across the whole lesson, and you'll award a point when a verse is solved.</p>
+        <div id="teamNames"></div>
+        <div class="btn-row"><button class="btn" id="addTeamBtn">Add team</button></div>
+      </div>
+
+      <details class="sub-panel">
+        <summary><span class="panel-title small">Title &amp; subtitle</span></summary>
+        <div class="row">
+          <div class="field"><label for="titleInput">Title</label><input type="text" id="titleInput"></div>
+        </div>
+        <label for="subInput">Subtitle</label>
+        <input type="text" id="subInput">
+      </details>
+    </details>
+
+    <details class="panel">
+      <summary><span class="panel-title">Save &amp; share lessons</span></summary>
+      <p class="panel-sub">Keep several lessons ready, move one between your devices, or hand it to another leader.</p>
+
+      <div class="mini-row">
+        <input type="text" id="lessonName" placeholder="Name this lesson (e.g. Joshua week 1)">
+        <button class="btn primary" id="saveLessonBtn">Save lesson</button>
+      </div>
+      <div class="mini-row">
+        <select id="lessonSel"></select>
+        <button class="btn" id="loadLessonBtn">Load</button>
+        <button class="btn" id="delLessonBtn">Delete</button>
+      </div>
+      <div class="mini-row">
+        <button class="btn" id="copyCodeBtn">Copy share code</button>
+        <button class="btn" id="pasteCodeBtn">Paste share code</button>
+        <button class="btn" id="exportBtn">Export file</button>
+        <button class="btn" id="importBtn">Import file</button>
+        <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+      </div>
+      <div class="lesson-msg" id="lessonMsg"></div>
+    </details>
+
+  </section>
+
+  <!-- ===== GAME ===== -->
+  <section id="game" class="hidden">
+    <div class="scoreboard hidden" id="scoreboard"></div>
+    <div class="banner" id="banner"></div>
+    <div class="award-bar hidden" id="awardBar"></div>
+    <div class="game-top">
+      <div class="art">
+        <svg id="artSvg" viewBox="0 0 200 220" aria-hidden="true">
+          <defs>
+            <filter id="chalk" x="-20%" y="-20%" width="140%" height="140%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="1.8"/>
+            </filter>
+          </defs>
+          <g id="strokes" fill="none" stroke="var(--chalk)" stroke-width="4"
+             stroke-linecap="round" stroke-linejoin="round" filter="url(#chalk)"></g>
+        </svg>
+        <div class="art-caption hidden" id="artCaption"></div>
+      </div>
+      <div class="play-area">
+        <div class="status">
+          <span class="reference" id="refDisplay"></span>
+          <span class="pos" id="pos"></span>
+          <span class="lives" id="lives"></span>
+        </div>
+        <div class="note hidden" id="note"></div>
+        <div class="verse" id="verse" aria-live="polite"></div>
+        <div class="full-verse hidden" id="fullVerse"></div>
+      </div>
+    </div>
+    <div class="keyboard" id="keyboard"></div>
+    <div class="controls">
+      <button class="btn" id="hintBtn">Give a letter</button>
+      <button class="btn" id="solvedBtn">They got it!</button>
+      <button class="btn" id="revealBtn">Show answer</button>
+      <button class="btn" id="playBtn">Play again</button>
+      <button class="btn primary hidden" id="nextBtn">Next &#9654;</button>
+      <button class="btn" id="newBtn">Back to setup</button>
+      <button class="btn hidden" id="fsBtn">Fullscreen</button>
+    </div>
+  </section>
+
+</div>
+</div>
+
+<script>
+(function(){
+  const STORE = "guessTheVerse.v2";
+  const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+  const el = id => document.getElementById(id);
+
+  /* ---- Drawings: each is an ordered list of chalk strokes, drawn in order ---- */
+  const DRAWINGS = [
+    { key:"temple", label:"Temple", vb:"0 0 200 220", s:[
+      '<line x1="34" y1="200" x2="166" y2="200"/>',
+      '<rect x="50" y="178" width="100" height="22"/>',
+      '<rect x="60" y="120" width="80" height="58"/>',
+      '<rect x="92" y="150" width="16" height="28"/>',
+      '<rect x="68" y="132" width="10" height="28"/>',
+      '<rect x="122" y="132" width="10" height="28"/>',
+      '<rect x="84" y="80" width="32" height="40"/>',
+      '<polygon points="84,80 100,44 116,80"/>',
+      '<line x1="100" y1="44" x2="100" y2="24"/>',
+      '<circle cx="100" cy="18" r="6"/>'
+    ]},
+    { key:"goliath", label:"Goliath", vb:"0 0 200 220", s:[
+      '<line x1="84" y1="205" x2="90" y2="150"/>',
+      '<line x1="112" y1="205" x2="106" y2="150"/>',
+      '<polygon points="90,150 82,96 114,96 106,150"/>',
+      '<circle cx="98" cy="84" r="12"/>',
+      '<path d="M84,82 Q98,62 112,82"/>',
+      '<line x1="98" y1="62" x2="98" y2="48"/>',
+      '<line x1="84" y1="100" x2="62" y2="130"/>',
+      '<ellipse cx="56" cy="126" rx="14" ry="19"/>',
+      '<line x1="112" y1="100" x2="132" y2="86"/>',
+      '<line x1="118" y1="40" x2="138" y2="152"/>',
+      '<polygon points="112,46 122,32 128,50"/>'
+    ]},
+    { key:"ark", label:"Noah's Ark", vb:"0 0 200 220", s:[
+      '<path d="M16,196 q14,-9 28,0 t28,0 t28,0 t28,0 t28,0"/>',
+      '<path d="M38,176 Q40,198 70,198 L150,198 Q172,198 172,176 Z"/>',
+      '<line x1="38" y1="176" x2="172" y2="176"/>',
+      '<rect x="62" y="136" width="86" height="40"/>',
+      '<polygon points="56,136 105,116 154,136"/>',
+      '<rect x="98" y="148" width="14" height="22"/>',
+      '<line x1="120" y1="136" x2="128" y2="104"/>',
+      '<circle cx="130" cy="100" r="5"/>',
+      '<path d="M70,122 q6,-9 13,0 q-7,5 -13,0"/>'
+    ]},
+    { key:"babel", label:"Tower of Babel", vb:"0 0 200 220", s:[
+      '<line x1="34" y1="200" x2="166" y2="200"/>',
+      '<rect x="52" y="170" width="96" height="30"/>',
+      '<rect x="64" y="146" width="72" height="24"/>',
+      '<rect x="76" y="124" width="48" height="22"/>',
+      '<rect x="86" y="104" width="28" height="20"/>',
+      '<rect x="92" y="86" width="16" height="18"/>',
+      '<line x1="52" y1="198" x2="80" y2="170"/>',
+      '<line x1="136" y1="170" x2="116" y2="146"/>'
+    ]},
+    { key:"bush", label:"Burning Bush", vb:"0 0 200 220", s:[
+      '<line x1="40" y1="200" x2="160" y2="200"/>',
+      '<path d="M70,198 q30,-12 60,0"/>',
+      '<line x1="100" y1="198" x2="100" y2="152"/>',
+      '<circle cx="100" cy="132" r="32"/>',
+      '<circle cx="78" cy="142" r="18"/>',
+      '<circle cx="122" cy="142" r="18"/>',
+      '<path d="M86,108 q2,-20 12,-24 q-1,14 -12,24"/>',
+      '<path d="M100,104 q5,-24 14,-22 q1,16 -14,22"/>',
+      '<path d="M114,110 q4,-16 12,-16 q1,12 -12,16"/>'
+    ]},
+    { key:"ladder", label:"Jacob's Ladder", vb:"0 0 200 220", s:[
+      '<line x1="80" y1="202" x2="92" y2="42"/>',
+      '<line x1="120" y1="202" x2="108" y2="42"/>',
+      '<line x1="81" y1="180" x2="119" y2="180"/>',
+      '<line x1="83" y1="150" x2="117" y2="150"/>',
+      '<line x1="85" y1="120" x2="115" y2="120"/>',
+      '<line x1="87" y1="90" x2="113" y2="90"/>',
+      '<line x1="89" y1="62" x2="111" y2="62"/>',
+      '<path d="M80,44 q-12,-20 14,-16 q8,-16 24,-2 q18,-8 14,14 q12,8 -8,12 z"/>',
+      '<line x1="100" y1="26" x2="100" y2="14"/>'
+    ]},
+    { key:"covenant", label:"Ark of the Covenant", vb:"0 0 200 220", s:[
+      '<line x1="34" y1="200" x2="166" y2="200"/>',
+      '<rect x="64" y="150" width="72" height="34"/>',
+      '<rect x="58" y="138" width="84" height="12"/>',
+      '<line x1="46" y1="167" x2="154" y2="167"/>',
+      '<path d="M88,138 q-10,-26 -24,-26 q16,4 16,26"/>',
+      '<path d="M112,138 q10,-26 24,-26 q-16,4 -16,26"/>',
+      '<circle cx="84" cy="118" r="5"/>',
+      '<circle cx="116" cy="118" r="5"/>',
+      '<line x1="100" y1="108" x2="100" y2="94"/>'
+    ]},
+    { key:"serpent", label:"Brass Serpent", vb:"0 0 200 220", s:[
+      '<line x1="40" y1="200" x2="160" y2="200"/>',
+      '<line x1="100" y1="200" x2="100" y2="40"/>',
+      '<line x1="76" y1="56" x2="124" y2="56"/>',
+      '<path d="M100,60 q26,4 20,26 q-6,18 -26,12"/>',
+      '<path d="M94,98 q-22,6 -16,28 q6,18 26,10"/>',
+      '<path d="M104,136 q22,6 14,26"/>',
+      '<path d="M118,162 q14,2 12,16 q-10,2 -14,-8"/>'
+    ]},
+    { key:"nativity", label:"Nativity", vb:"0 0 200 220", s:[
+      '<line x1="34" y1="200" x2="166" y2="200"/>',
+      '<line x1="54" y1="200" x2="54" y2="124"/>',
+      '<line x1="146" y1="200" x2="146" y2="124"/>',
+      '<line x1="54" y1="124" x2="146" y2="124"/>',
+      '<polygon points="44,124 100,90 156,124"/>',
+      '<path d="M86,180 L114,180 L108,162 L92,162 Z"/>',
+      '<line x1="90" y1="180" x2="86" y2="194"/>',
+      '<line x1="110" y1="180" x2="114" y2="194"/>',
+      '<path d="M92,162 q8,-7 16,0"/>',
+      '<polygon points="100,40 104,55 119,55 107,64 111,79 100,70 89,79 93,64 81,55 96,55"/>'
+    ]},
+    { key:"boat", label:"Fishing Boat", vb:"0 0 200 220", s:[
+      '<path d="M14,196 q14,-9 28,0 t28,0 t28,0 t28,0 t28,0"/>',
+      '<path d="M44,174 Q44,196 68,196 L138,196 Q160,196 160,174 Z"/>',
+      '<line x1="102" y1="174" x2="102" y2="66"/>',
+      '<path d="M104,70 L104,150 L152,150 Z"/>',
+      '<line x1="76" y1="150" x2="152" y2="150"/>',
+      '<line x1="60" y1="174" x2="52" y2="198"/>',
+      '<line x1="78" y1="174" x2="74" y2="198"/>',
+      '<path d="M64,190 q8,-6 16,0 q-8,6 -16,0"/>',
+      '<polygon points="80,190 88,185 88,195"/>'
+    ]},
+    { key:"sheep", label:"Lost Sheep", vb:"0 0 200 220", s:[
+      '<path d="M64,168 q-8,-30 26,-32 q14,-14 36,-2 q28,-2 24,28 q4,18 -18,15 q-32,7 -54,0 q-22,3 -14,-25 z"/>',
+      '<line x1="80" y1="172" x2="78" y2="198"/>',
+      '<line x1="98" y1="174" x2="98" y2="198"/>',
+      '<line x1="118" y1="174" x2="120" y2="198"/>',
+      '<line x1="134" y1="172" x2="138" y2="198"/>',
+      '<ellipse cx="150" cy="150" rx="13" ry="10"/>',
+      '<path d="M152,142 q9,-7 11,2"/>',
+      '<path d="M64,150 q-10,2 -6,14"/>'
+    ]},
+    { key:"mustard", label:"Mustard Seed → Tree", vb:"0 0 200 220", s:[
+      '<line x1="34" y1="200" x2="166" y2="200"/>',
+      '<line x1="100" y1="200" x2="100" y2="150"/>',
+      '<line x1="100" y1="162" x2="76" y2="138"/>',
+      '<line x1="100" y1="156" x2="126" y2="132"/>',
+      '<line x1="100" y1="150" x2="100" y2="118"/>',
+      '<circle cx="100" cy="106" r="30"/>',
+      '<circle cx="74" cy="122" r="18"/>',
+      '<circle cx="126" cy="122" r="18"/>',
+      '<path d="M116,150 q6,-7 12,0 q-6,4 -12,0"/>'
+    ]},
+    { key:"lamp", label:"Oil Lamp", vb:"0 0 200 220", s:[
+      '<line x1="30" y1="190" x2="170" y2="190"/>',
+      '<path d="M56,178 Q56,158 100,158 Q150,158 150,176 Q150,186 100,186 Q56,186 56,178 Z"/>',
+      '<path d="M150,168 L182,160 L174,176 Z"/>',
+      '<path d="M60,168 q-20,-2 -16,14"/>',
+      '<circle cx="100" cy="156" r="6"/>',
+      '<line x1="100" y1="150" x2="100" y2="158"/>',
+      '<line x1="178" y1="162" x2="186" y2="152"/>',
+      '<path d="M186,152 q-6,-15 2,-24 q9,11 0,24"/>'
+    ]},
+    { key:"donkey", label:"Donkey", vb:"0 0 200 220", s:[
+      '<path d="M64,150 q42,-20 84,-2 q8,8 -2,16 q-42,9 -82,0 q-8,-7 0,-14 z"/>',
+      '<line x1="74" y1="160" x2="72" y2="198"/>',
+      '<line x1="94" y1="162" x2="94" y2="198"/>',
+      '<line x1="122" y1="162" x2="124" y2="198"/>',
+      '<line x1="140" y1="160" x2="144" y2="198"/>',
+      '<path d="M146,150 q16,-8 18,-30 q2,-12 -10,-14 q-12,-2 -12,12 q-2,18 -8,28"/>',
+      '<path d="M152,110 q2,-16 12,-14 q2,10 -8,16"/>',
+      '<path d="M64,150 q-13,4 -8,22 q5,4 9,-3"/>'
+    ]},
+    { key:"well", label:"The Well", vb:"0 0 200 220", s:[
+      '<line x1="34" y1="200" x2="166" y2="200"/>',
+      '<path d="M62,196 Q62,176 100,176 Q138,176 138,196"/>',
+      '<path d="M62,196 Q100,208 138,196"/>',
+      '<line x1="64" y1="186" x2="136" y2="186"/>',
+      '<line x1="72" y1="176" x2="72" y2="118"/>',
+      '<line x1="128" y1="176" x2="128" y2="118"/>',
+      '<polygon points="60,118 100,94 140,118"/>',
+      '<line x1="72" y1="138" x2="128" y2="138"/>',
+      '<line x1="100" y1="138" x2="100" y2="168"/>',
+      '<path d="M92,168 L108,168 L106,182 L94,182 Z"/>'
+    ]},
+    { key:"gallows", label:"Classic gallows", vb:"0 0 200 240", s:[
+      '<line x1="18" y1="226" x2="112" y2="226"/>',
+      '<line x1="40" y1="226" x2="40" y2="20"/>',
+      '<line x1="38" y1="20" x2="132" y2="20"/>',
+      '<line x1="40" y1="46" x2="66" y2="20"/>',
+      '<line x1="130" y1="20" x2="130" y2="44"/>',
+      '<circle cx="130" cy="58" r="14"/>',
+      '<line x1="130" y1="72" x2="130" y2="132"/>',
+      '<line x1="130" y1="86" x2="106" y2="112"/>',
+      '<line x1="130" y1="86" x2="154" y2="112"/>',
+      '<line x1="130" y1="132" x2="108" y2="168"/>',
+      '<line x1="130" y1="132" x2="152" y2="168"/>'
+    ]}
+  ];
+  const DEFAULTS = { drawing:"temple", mode:"negative", allowed:6, showHint:true, showLives:true,
+    title:"Guess the Verse", subtitle:"Guess the verse, phrase, or quote before the figure is finished" };
+
+  const DESCRIPTIONS = {
+    temple:"A temple — the house of the Lord, topped by the angel Moroni.",
+    goliath:"Goliath — the Philistine giant David faced with a sling (1 Samuel 17).",
+    ark:"Noah's ark, kept safe through the flood (Genesis 6–8).",
+    babel:"The Tower of Babel, where the languages were confounded (Genesis 11).",
+    bush:"The burning bush, where the Lord called Moses (Exodus 3).",
+    ladder:"Jacob's ladder reaching up to heaven (Genesis 28).",
+    covenant:"The ark of the covenant, with its cherubim (Exodus 25).",
+    serpent:"The brazen serpent Moses lifted on a pole (Numbers 21).",
+    nativity:"The Nativity — the birth of Jesus Christ (Luke 2).",
+    boat:"A fishing boat and the great catch (Luke 5).",
+    sheep:"The lost sheep the shepherd goes after (Luke 15).",
+    mustard:"The mustard seed grown into a great tree (Matthew 13).",
+    lamp:"An oil lamp — the parable of the ten virgins (Matthew 25).",
+    donkey:"A donkey — the triumphal entry into Jerusalem (Matthew 21).",
+    well:"The well, where Jesus taught the woman of Samaria (John 4).",
+    gallows:"The classic hangman figure."
+  };
+  function drawingDesc(key){ return DESCRIPTIONS[key]||""; }
+
+  /* ---- Element refs ---- */
+  const verseInput=el("verseInput"), hintInput=el("hintInput"), infoInput=el("infoInput"),
+        guessInput=el("guessInput"), showHintEl=el("showHint"), showLivesEl=el("showLives"),
+        verseDrawingSel=el("verseDrawingSel"), modeSel=el("modeSel"), titleInput=el("titleInput"), subInput=el("subInput"),
+        sizeSel=el("sizeSel"), setupView=el("setup"), gameView=el("game"), artSvg=el("artSvg"), strokesG=el("strokes");
+
+  DRAWINGS.forEach(d => { const o=document.createElement("option"); o.value=d.key; o.textContent=d.label; verseDrawingSel.appendChild(o); });
+  function drawingLabel(key){ const d=DRAWINGS.find(x=>x.key===key); return d?d.label:"—"; }
+
+  let queue = [];        // [{verse,hint,info,drawing}]
+  let editIndex = null;  // index being edited in compose, or null
+  let current = -1;      // queue index being played, or -1 for a one-off
+  let state = null;
+  let teams = [{name:"Team 1",score:0},{name:"Team 2",score:0}];
+  let teamsOn = false;
+  const LIB = "guessTheVerse.library.v1";
+
+  /* ---- Persistence ---- */
+  function optionsObj(){
+    return {title:titleInput.value, subtitle:subInput.value, tileScale:sizeSel.value,
+      teamsOn:teamsOn, teams:teams.map(t=>({name:t.name,score:t.score}))};
+  }
+  function save(){
+    try{ localStorage.setItem(STORE, JSON.stringify({
+      queue,
+      compose:{verse:verseInput.value,hint:hintInput.value,info:infoInput.value,drawing:verseDrawingSel.value,
+               mode:modeSel.value,allowed:guessInput.value,showHint:showHintEl.checked,showLives:showLivesEl.checked},
+      options:optionsObj()
+    })); }catch(e){}
+  }
+  function load(){
+    let d={};
+    try{ d=JSON.parse(localStorage.getItem(STORE)||"{}"); }catch(e){}
+    const o = d.options||{}, c = d.compose||{};
+    // per-verse draft (composer)
+    verseInput.value=c.verse||""; hintInput.value=c.hint||""; infoInput.value=c.info||"";
+    verseDrawingSel.value = c.drawing||DEFAULTS.drawing; if(!verseDrawingSel.value) verseDrawingSel.value=DEFAULTS.drawing;
+    modeSel.value = c.mode||DEFAULTS.mode;
+    guessInput.value = c.allowed||DEFAULTS.allowed;
+    showHintEl.checked = (c.showHint!==undefined) ? !!c.showHint : DEFAULTS.showHint;
+    showLivesEl.checked = (c.showLives!==undefined) ? !!c.showLives : DEFAULTS.showLives;
+    // session-wide options
+    titleInput.value = o.title||DEFAULTS.title;
+    subInput.value = o.subtitle||DEFAULTS.subtitle;
+    sizeSel.value = o.tileScale||"1"; document.documentElement.style.setProperty("--tile-scale", sizeSel.value);
+    teamsOn = !!o.teamsOn; el("teamsOn").checked = teamsOn;
+    teams = (Array.isArray(o.teams)&&o.teams.length>=2) ? o.teams.map(t=>({name:t.name||"",score:t.score||0})) : [{name:"Team 1",score:0},{name:"Team 2",score:0}];
+    el("teamConfig").classList.toggle("hidden", !teamsOn);
+    queue = Array.isArray(d.queue)?d.queue:[];
+    applyWording();
+  }
+  function applyWording(){
+    el("titleH1").textContent = titleInput.value || DEFAULTS.title;
+    el("taglineP").textContent = subInput.value || DEFAULTS.subtitle;
+    document.title = titleInput.value || DEFAULTS.title;
+  }
+
+  /* ---- Teams ---- */
+  function renderTeamConfig(){
+    const wrap=el("teamNames"); wrap.innerHTML="";
+    teams.forEach((t,i)=>{
+      const row=document.createElement("div"); row.className="team-row";
+      const inp=document.createElement("input"); inp.type="text"; inp.value=t.name; inp.placeholder="Team "+(i+1);
+      inp.addEventListener("input",()=>{ t.name=inp.value; renderScoreboard(); save(); });
+      row.appendChild(inp);
+      if(teams.length>2){
+        const rm=document.createElement("button"); rm.className="rm"; rm.innerHTML="&#10005;"; rm.title="Remove team";
+        rm.addEventListener("click",()=>{ teams.splice(i,1); renderTeamConfig(); renderScoreboard(); save(); });
+        row.appendChild(rm);
+      }
+      wrap.appendChild(row);
+    });
+    el("addTeamBtn").classList.toggle("hidden", teams.length>=4);
+  }
+  function renderScoreboard(){
+    const sb=el("scoreboard");
+    if(!teamsOn){ sb.classList.add("hidden"); sb.innerHTML=""; return; }
+    sb.classList.remove("hidden"); sb.innerHTML="";
+    teams.forEach((t,i)=>{
+      const chip=document.createElement("div"); chip.className="team-chip";
+      chip.innerHTML='<span class="tname"></span><button data-d="-1" title="Minus one">&minus;</button><span class="tscore">'+t.score+'</span><button data-d="1" title="Plus one">+</button>';
+      chip.querySelector(".tname").textContent=t.name||("Team "+(i+1));
+      chip.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ t.score=Math.max(0,t.score+parseInt(b.dataset.d,10)); renderScoreboard(); save(); }));
+      sb.appendChild(chip);
+    });
+    const reset=document.createElement("button"); reset.className="score-reset"; reset.textContent="Reset scores";
+    reset.addEventListener("click",()=>{ if(confirm("Reset all team scores to zero?")){ teams.forEach(t=>t.score=0); renderScoreboard(); save(); } });
+    sb.appendChild(reset);
+  }
+  function renderAwardBar(){
+    const bar=el("awardBar");
+    if(teamsOn && state && state.won && !state.awarded){
+      bar.classList.remove("hidden"); bar.innerHTML='<span class="lbl">Point to:</span>';
+      teams.forEach((t,i)=>{
+        const b=document.createElement("button"); b.className="btn"; b.textContent=t.name||("Team "+(i+1));
+        b.addEventListener("click",()=>{ t.score++; state.awarded=true; renderScoreboard(); renderAwardBar(); save(); });
+        bar.appendChild(b);
+      });
+      const skip=document.createElement("button"); skip.className="btn"; skip.textContent="No point";
+      skip.addEventListener("click",()=>{ state.awarded=true; renderAwardBar(); });
+      bar.appendChild(skip);
+    } else { bar.classList.add("hidden"); bar.innerHTML=""; }
+  }
+  el("teamsOn").addEventListener("change",()=>{ teamsOn=el("teamsOn").checked; el("teamConfig").classList.toggle("hidden",!teamsOn); renderScoreboard(); save(); });
+  el("addTeamBtn").addEventListener("click",()=>{ if(teams.length<4){ teams.push({name:"Team "+(teams.length+1),score:0}); renderTeamConfig(); renderScoreboard(); save(); } });
+
+  /* ---- Celebration ---- */
+  function celebrate(){
+    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const c=el("confetti"); if(!c) return;
+    const colors=["#f4f1e9","#f0d98c","#a8d49a"];
+    for(let i=0;i<28;i++){
+      const p=document.createElement("div"); p.className="dust";
+      const size=6+Math.random()*10; p.style.width=p.style.height=size+"px";
+      p.style.left=(42+Math.random()*16)+"%"; p.style.top=(26+Math.random()*22)+"%";
+      p.style.background=colors[i%colors.length];
+      const ang=Math.random()*Math.PI*2, dist=120+Math.random()*230;
+      p.style.setProperty("--dx",(Math.cos(ang)*dist)+"px");
+      p.style.setProperty("--dy",(Math.sin(ang)*dist-40)+"px");
+      p.style.setProperty("--dr",(Math.random()*560-280)+"deg");
+      p.style.animation="dustfly "+(0.9+Math.random()*0.7)+"s ease-out forwards";
+      c.appendChild(p);
+      setTimeout(()=>p.remove(),1900);
+    }
+  }
+
+  /* ---- Presentation: text size + fullscreen ---- */
+  sizeSel.addEventListener("change",()=>{ document.documentElement.style.setProperty("--tile-scale", sizeSel.value); save(); });
+  const fsApi=document.documentElement;
+  const canFs=!!(fsApi.requestFullscreen||fsApi.webkitRequestFullscreen);
+  function fsActive(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
+  function toggleFs(){
+    if(fsActive()){ (document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document); }
+    else { (fsApi.requestFullscreen||fsApi.webkitRequestFullscreen||function(){}).call(fsApi); }
+  }
+  if(canFs){
+    el("fsBtn").classList.remove("hidden");
+    el("fsBtn").addEventListener("click", toggleFs);
+    const upd=()=>{ el("fsBtn").textContent = fsActive()?"Exit fullscreen":"Fullscreen"; };
+    document.addEventListener("fullscreenchange",upd);
+    document.addEventListener("webkitfullscreenchange",upd);
+  }
+
+  /* ---- Lessons: save / load / share ---- */
+  function snapshot(){ const o=optionsObj(); o.teams=teams.map(t=>({name:t.name})); return { queue:JSON.parse(JSON.stringify(queue)), options:o }; }
+  function lessonMsg(text,warn){ const m=el("lessonMsg"); m.textContent=text; m.style.color= warn?"var(--coral)":"var(--green)"; if(text) setTimeout(()=>{ if(m.textContent===text) m.textContent=""; },4000); }
+  function applyLesson(obj){
+    if(!obj || !obj.options){ lessonMsg("That doesn't look like a valid lesson.",true); return false; }
+    const o=obj.options;
+    queue = Array.isArray(obj.queue)?obj.queue:[];
+    titleInput.value=o.title||DEFAULTS.title; subInput.value=o.subtitle||DEFAULTS.subtitle;
+    sizeSel.value=o.tileScale||"1"; document.documentElement.style.setProperty("--tile-scale", sizeSel.value);
+    teamsOn=!!o.teamsOn; el("teamsOn").checked=teamsOn; el("teamConfig").classList.toggle("hidden",!teamsOn);
+    teams=(Array.isArray(o.teams)&&o.teams.length>=2)? o.teams.map(t=>({name:t.name||"",score:0})) : [{name:"Team 1",score:0},{name:"Team 2",score:0}];
+    applyWording(); renderTeamConfig(); renderScoreboard(); renderQueue(); updateLosable(); save();
+    return true;
+  }
+  function libLoad(){ try{ return JSON.parse(localStorage.getItem(LIB)||"{}"); }catch(e){ return {}; } }
+  function libSave(o){ try{ localStorage.setItem(LIB, JSON.stringify(o)); }catch(e){} }
+  function renderLessonSel(){
+    const sel=el("lessonSel"), lib=libLoad(), names=Object.keys(lib).sort();
+    sel.innerHTML="";
+    if(!names.length){ const o=document.createElement("option"); o.value=""; o.textContent="No saved lessons yet"; o.disabled=true; sel.appendChild(o); return; }
+    names.forEach(n=>{ const o=document.createElement("option"); o.value=n; o.textContent=n; sel.appendChild(o); });
+  }
+  el("saveLessonBtn").addEventListener("click",()=>{
+    const name=el("lessonName").value.trim();
+    if(!name){ lessonMsg("Give the lesson a name first.",true); el("lessonName").focus(); return; }
+    const lib=libLoad(); lib[name]=snapshot(); libSave(lib); renderLessonSel(); el("lessonSel").value=name; lessonMsg("Saved “"+name+"”.");
+  });
+  el("loadLessonBtn").addEventListener("click",()=>{
+    const name=el("lessonSel").value; if(!name){ lessonMsg("No saved lesson selected.",true); return; }
+    const lib=libLoad(); if(!lib[name]){ lessonMsg("That lesson is no longer saved.",true); renderLessonSel(); return; }
+    if(queue.length && !confirm("Load “"+name+"”? This replaces the current verses and settings.")) return;
+    if(applyLesson(lib[name])) lessonMsg("Loaded “"+name+"”.");
+  });
+  el("delLessonBtn").addEventListener("click",()=>{
+    const name=el("lessonSel").value; if(!name){ lessonMsg("No saved lesson selected.",true); return; }
+    if(!confirm("Delete the saved lesson “"+name+"”?")) return;
+    const lib=libLoad(); delete lib[name]; libSave(lib); renderLessonSel(); lessonMsg("Deleted “"+name+"”.");
+  });
+  function encodeLesson(obj){ return btoa(unescape(encodeURIComponent(JSON.stringify(obj)))); }
+  function decodeLesson(code){ return JSON.parse(decodeURIComponent(escape(atob(code.trim())))); }
+  el("copyCodeBtn").addEventListener("click",()=>{
+    const code=encodeLesson(snapshot());
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(()=>lessonMsg("Share code copied to the clipboard.")).catch(()=>window.prompt("Copy this share code:",code));
+    } else { window.prompt("Copy this share code:",code); }
+  });
+  el("pasteCodeBtn").addEventListener("click",()=>{
+    const code=window.prompt("Paste a lesson share code:"); if(!code) return;
+    let obj; try{ obj=decodeLesson(code); }catch(e){ lessonMsg("That share code couldn't be read.",true); return; }
+    if(queue.length && !confirm("Load this shared lesson? This replaces the current verses and settings.")) return;
+    if(applyLesson(obj)) lessonMsg("Shared lesson loaded.");
+  });
+  el("exportBtn").addEventListener("click",()=>{
+    const blob=new Blob([JSON.stringify(snapshot(),null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob), a=document.createElement("a");
+    const nm=(el("lessonName").value.trim()||titleInput.value.trim()||"lesson").replace(/[^a-z0-9]+/gi,"-").toLowerCase();
+    a.href=url; a.download=nm+".json"; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    lessonMsg("Lesson file downloaded.");
+  });
+  el("importBtn").addEventListener("click",()=>el("importFile").click());
+  el("importFile").addEventListener("change",e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>{ let obj; try{ obj=JSON.parse(r.result); }catch(err){ lessonMsg("That file couldn't be read.",true); return; }
+      if(queue.length && !confirm("Load this lesson file? This replaces the current verses and settings.")) return;
+      if(applyLesson(obj)) lessonMsg("Lesson file loaded."); };
+    r.readAsText(f); e.target.value="";
+  });
+
+  /* ---- Compose / queue ---- */
+  function composeData(){ return {verse:verseInput.value.trim(),hint:hintInput.value.trim(),info:infoInput.value.trim(),drawing:verseDrawingSel.value,
+    mode:modeSel.value, allowed:guessInput.value, showHint:showHintEl.checked, showLives:showLivesEl.checked}; }
+  function clearCompose(){ verseInput.value=""; hintInput.value=""; infoInput.value=""; verseInput.style.borderColor=""; updateLosable(); }
+  function exitEdit(){ editIndex=null; el("addBtn").textContent="Add to list"; el("cancelEditBtn").classList.add("hidden"); el("composeTitle").textContent="Add a verse"; }
+
+  el("addBtn").addEventListener("click", () => {
+    const d = composeData();
+    if(!d.verse){ verseInput.focus(); verseInput.style.borderColor="var(--coral)"; return; }
+    if(editIndex===null) queue.push(d); else queue[editIndex]=d;
+    exitEdit(); clearCompose(); renderQueue(); save();
+  });
+  el("cancelEditBtn").addEventListener("click", () => { exitEdit(); clearCompose(); });
+
+  function renderQueue(){
+    const list = el("queueList"); list.innerHTML="";
+    if(!queue.length){ list.innerHTML = '<div class="empty-list">No verses yet. Type one above and choose “Add to list.”</div>'; return; }
+    queue.forEach((q,i) => {
+      const li=document.createElement("li");
+      if(i===current && !gameView.classList.contains("hidden")) li.classList.add("playing");
+      const label = q.info || (q.verse.split(/\s+/).slice(0,5).join(" ") + (q.verse.split(/\s+/).length>5?"…":""));
+      li.innerHTML =
+        '<span class="qnum">'+(i+1)+'</span>'+
+        '<span class="qtext"><div class="qref"></div><div class="qhint"></div></span>'+
+        '<span class="qbtns">'+
+          '<button data-act="play" title="Play">&#9654;</button>'+
+          '<button data-act="up" title="Move up">&#9650;</button>'+
+          '<button data-act="down" title="Move down">&#9660;</button>'+
+          '<button data-act="edit" title="Edit">&#9998;</button>'+
+          '<button data-act="del" title="Remove">&#10005;</button>'+
+        '</span>';
+      li.querySelector(".qref").textContent = label;
+      const modeLabel = (q.mode==="positive") ? "Build-up" : "Count down";
+      const bits = [drawingLabel(q.drawing||DEFAULTS.drawing), modeLabel, (q.allowed||DEFAULTS.allowed)+" guesses"];
+      li.querySelector(".qhint").textContent = bits.join("  ·  ") + (q.hint ? "  ·  Hint: "+q.hint : "");
+      li.querySelectorAll("button").forEach(b => b.addEventListener("click", () => queueAction(b.dataset.act, i)));
+      list.appendChild(li);
+    });
+  }
+  function queueAction(act,i){
+    if(act==="play"){ playRound(queue[i], i); }
+    else if(act==="del"){ queue.splice(i,1); if(editIndex===i) {exitEdit();clearCompose();} renderQueue(); save(); }
+    else if(act==="edit"){ const q=queue[i]; verseInput.value=q.verse; hintInput.value=q.hint; infoInput.value=q.info;
+            verseDrawingSel.value = q.drawing||DEFAULTS.drawing; if(!verseDrawingSel.value) verseDrawingSel.value=DEFAULTS.drawing;
+            modeSel.value = q.mode||DEFAULTS.mode;
+            guessInput.value = q.allowed||DEFAULTS.allowed;
+            showHintEl.checked = q.showHint!==false;
+            showLivesEl.checked = q.showLives!==false;
+            editIndex=i; el("addBtn").textContent="Save changes"; el("cancelEditBtn").classList.remove("hidden");
+            el("composeTitle").textContent="Edit verse"; updateLosable(); verseInput.focus(); verseInput.scrollIntoView({behavior:"smooth",block:"center"}); }
+    else if(act==="up" && i>0){ [queue[i-1],queue[i]]=[queue[i],queue[i-1]]; renderQueue(); save(); }
+    else if(act==="down" && i<queue.length-1){ [queue[i+1],queue[i]]=[queue[i],queue[i+1]]; renderQueue(); save(); }
+  }
+  el("clearListBtn").addEventListener("click", () => { if(queue.length && confirm("Remove all verses from the list?")){ queue=[]; exitEdit(); renderQueue(); save(); }});
+  el("startTopBtn").addEventListener("click", () => { if(!queue.length){ alert("Add at least one verse to the list first."); return; } playRound(queue[0],0); });
+  el("playNowBtn").addEventListener("click", () => {
+    const d=composeData();
+    if(!d.verse){ verseInput.focus(); verseInput.style.borderColor="var(--coral)"; return; }
+    playRound(d,-1);
+  });
+
+  /* ---- Drawing ---- */
+  function populateDrawing(key){
+    const d = DRAWINGS.find(x=>x.key===key) || DRAWINGS[0];
+    artSvg.setAttribute("viewBox", d.vb);
+    strokesG.innerHTML = d.s.map((sEl,i) =>
+      sEl.replace(/^<([a-zA-Z]+)/, '<$1 class="stroke" data-i="'+i+'" pathLength="1"')
+    ).join("");
+    return d.s.length;
+  }
+
+  /* ---- Round lifecycle ---- */
+  function playRound(data, qIndex){
+    const verse = data.verse.trim();
+    if(!verse) return;
+    let allowed = parseInt(data.allowed,10); if(isNaN(allowed)||allowed<1) allowed=6; if(allowed>12) allowed=12;
+    const mode = (data.mode==="positive") ? "positive" : "negative";
+    const showHint = data.showHint!==false;
+    const showLives = data.showLives!==false;
+
+    const distinct = new Set([...verse.toUpperCase()].filter(c=>/[A-Z]/.test(c))).size;
+    const maxMisses = 26 - distinct;
+    let note=null;
+    if(maxMisses===0){ note="Every letter A–Z appears in this verse, so it can't be lost — it's a guaranteed reveal."; }
+    else if(allowed>maxMisses){ note="Only "+maxMisses+" letter"+(maxMisses===1?"":"s")+" aren't used in this verse, so the limit is capped at "+maxMisses+" to keep the round losable."; allowed=maxMisses; }
+
+    const drawKey = data.drawing || DEFAULTS.drawing;
+    const strokeCount = populateDrawing(drawKey);
+    current = qIndex;
+    state = { verse, hint:data.hint||"", info:data.info||"", allowed,
+      mode, showHint, showLives,
+      strokeCount, note, drawing:drawKey, guessed:new Set(), wrong:0, over:false, won:false, revealed:false,
+      awarded:false, celebrated:false };
+
+    setupView.classList.add("hidden"); gameView.classList.remove("hidden");
+    buildKeyboard(); render();
+  }
+
+  function isLetter(ch){ return /[a-z]/i.test(ch); }
+  function verseLetters(){ const s=new Set(); for(const ch of state.verse) if(isLetter(ch)) s.add(ch.toUpperCase()); return s; }
+
+  function guessLetter(letter){
+    if(state.over || state.guessed.has(letter)) return;
+    state.guessed.add(letter);
+    if(!verseLetters().has(letter)){
+      state.wrong++;
+      if(state.wrong>=state.allowed){ state.over=true; }
+    }else if([...verseLetters()].every(l=>state.guessed.has(l))){
+      state.over=true; state.won=true; state.revealed=true;
+    }
+    render();
+  }
+  function giveLetter(){
+    if(state.over) return;
+    const rem=[...verseLetters()].filter(l=>!state.guessed.has(l));
+    if(rem.length) guessLetter(rem[Math.floor(Math.random()*rem.length)]);
+  }
+
+  function buildKeyboard(){
+    const kb=el("keyboard"); kb.innerHTML="";
+    ALPHA.forEach(L => { const b=document.createElement("button"); b.className="key"; b.textContent=L; b.dataset.letter=L;
+      b.addEventListener("click",()=>guessLetter(L)); kb.appendChild(b); });
+  }
+
+  function render(){
+    const letters=verseLetters();
+    const sc=state.strokeCount||1;
+    let frac;
+    if(state.mode==="positive"){
+      if(state.won) frac=1;
+      else { const dt=letters.size, dg=[...letters].filter(l=>state.guessed.has(l)).length; frac= dt?dg/dt:0; }
+    }else{
+      const lost = state.over && !state.won;
+      frac = lost?1:(state.allowed?state.wrong/state.allowed:0);
+    }
+    if(frac>1) frac=1;
+    // Draw whole strokes for completed progress, plus a partially-drawn stroke for the
+    // remainder, so each guess advances the picture even when strokes < letters.
+    const exact = frac*sc, fullN = Math.floor(exact+1e-9), partial = exact-fullN;
+    strokesG.querySelectorAll(".stroke").forEach(s => {
+      const i=Number(s.dataset.i);
+      let off, op;
+      if(i<fullN){ off="0"; op="1"; }
+      else if(i===fullN && partial>0.002){ off=String(1-partial); op="1"; }
+      else { off="1"; op="0"; }
+      s.style.strokeDasharray="1";
+      s.style.strokeDashoffset=off;
+      s.style.opacity=op;
+      s.style.transition="stroke-dashoffset .4s ease, opacity .2s ease";
+    });
+
+    el("refDisplay").textContent = state.showHint ? state.hint : "";
+    el("pos").textContent = (current>=0) ? ("Verse "+(current+1)+" of "+queue.length) : "";
+    el("lives").innerHTML = (state.showLives && !state.over)
+      ? 'Wrong guesses left: <strong>'+(state.allowed-state.wrong)+'</strong>' : "";
+
+    const noteEl=el("note");
+    if(state.note){ noteEl.textContent=state.note; noteEl.classList.remove("hidden"); } else noteEl.classList.add("hidden");
+
+    const verseEl=el("verse"); verseEl.innerHTML="";
+    const revealAll=state.revealed;
+    state.verse.split(" ").forEach(word => {
+      const w=document.createElement("span"); w.className="word";
+      for(const ch of word){
+        const t=document.createElement("span");
+        if(isLetter(ch)){ const up=ch.toUpperCase(); const know=revealAll||state.guessed.has(up);
+          t.className="tile"+(know?" revealed":""); t.textContent=know?up:""; }
+        else { t.className="tile punct"; t.textContent=ch; }
+        w.appendChild(t);
+      }
+      verseEl.appendChild(w);
+    });
+
+    document.querySelectorAll(".key").forEach(b => {
+      const L=b.dataset.letter; b.className="key";
+      if(state.guessed.has(L)) b.classList.add(letters.has(L)?"hit":"miss");
+      b.disabled = state.over || state.guessed.has(L);
+    });
+
+    const banner=el("banner"), full=el("fullVerse");
+    banner.className="banner";
+    if(state.won){ banner.classList.add("win"); banner.textContent="You got it! \uD83C\uDF89"; }
+    else if(state.over && state.wrong>=state.allowed){ banner.classList.add("lose"); banner.textContent="Out of guesses!"; }
+    else if(state.revealed){ banner.textContent="Here's the verse:"; }
+    else banner.textContent="";
+    if(state.revealed){ full.classList.remove("hidden"); full.textContent = state.verse + (state.info?("  — "+state.info):""); }
+    else full.classList.add("hidden");
+
+    const hasNext = current>=0 && current < queue.length-1;
+    el("nextBtn").classList.toggle("hidden", !hasNext);
+
+    const cap=el("artCaption");
+    if(state.over || state.revealed){
+      cap.textContent = drawingLabel(state.drawing) + " — " + drawingDesc(state.drawing);
+      cap.classList.remove("hidden");
+    } else cap.classList.add("hidden");
+
+    renderScoreboard();
+    if(state.won && !state.celebrated){ state.celebrated=true; celebrate(); }
+    renderAwardBar();
+  }
+
+  /* ---- Live losable helper ---- */
+  function updateLosable(){
+    const v=verseInput.value, elh=el("losableHint");
+    elh.style.color="";
+    if(!v.trim()){ elh.textContent=""; elh.classList.remove("warn"); return; }
+    const distinct=new Set([...v.toUpperCase()].filter(c=>/[A-Z]/.test(c))).size;
+    const maxMisses=26-distinct;
+    let a=parseInt(guessInput.value,10); if(isNaN(a)) a=6;
+    let msg, warn=false;
+    if(maxMisses===0){
+      msg="This verse uses every letter A–Z, so it can't be lost — players will fill it in for a guaranteed reveal.";
+      warn=true;
+    }else if(a>=maxMisses){
+      msg="Only "+maxMisses+" letter"+(maxMisses===1?"":"s")+" aren't used in this verse, so the limit caps at "+maxMisses+" — and players would have to waste every one of those guesses to lose. Losing is nearly impossible here.";
+      warn=true;
+    }else{
+      msg="Losable: up to "+maxMisses+" wrong guesses are possible; your limit is "+a+".";
+    }
+    if(modeSel.value==="positive" && !showLivesEl.checked){
+      msg+=" Heads up: in this mode the picture tracks correct guesses, so it won't show danger — and with the guesses-left counter off, players have no cue that they're losing.";
+      warn=true;
+    }
+    elh.textContent=msg;
+    elh.classList.toggle("warn", warn);
+  }
+
+  /* ---- Controls ---- */
+  document.addEventListener("keydown", e => {
+    if(gameView.classList.contains("hidden")) return;
+    const k=e.key.toUpperCase();
+    if(k.length===1 && k>="A" && k<="Z") guessLetter(k);
+  });
+  el("hintBtn").addEventListener("click", giveLetter);
+  el("solvedBtn").addEventListener("click", () => { if(state){ state.over=true; state.won=true; state.revealed=true; render(); }});
+  el("revealBtn").addEventListener("click", () => { if(state){ state.over=true; state.revealed=true; render(); }});
+  el("playBtn").addEventListener("click", () => { if(state){ state.guessed=new Set(); state.wrong=0; state.over=false; state.won=false; state.revealed=false; state.awarded=false; state.celebrated=false; render(); }});
+  el("nextBtn").addEventListener("click", () => { if(current>=0 && current<queue.length-1) playRound(queue[current+1], current+1); });
+  el("newBtn").addEventListener("click", () => { gameView.classList.add("hidden"); setupView.classList.remove("hidden"); current=-1; renderQueue(); verseInput.focus(); });
+
+  verseInput.addEventListener("input", updateLosable);
+  guessInput.addEventListener("input", updateLosable);
+  modeSel.addEventListener("change", updateLosable);
+  showLivesEl.addEventListener("change", updateLosable);
+  titleInput.addEventListener("input", applyWording);
+  subInput.addEventListener("input", applyWording);
+  [verseInput,hintInput,infoInput,guessInput,showHintEl,showLivesEl,verseDrawingSel,modeSel,titleInput,subInput]
+    .forEach(i => i.addEventListener("change", save));
+
+  /* ---- Init ---- */
+  load(); renderQueue(); updateLosable(); renderTeamConfig(); renderScoreboard(); renderLessonSel();
+})();
+</script>
+</body>
+</html>
